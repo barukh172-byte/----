@@ -1,0 +1,84 @@
+* {
+  font-family: Verdana;
+}
+
+.page_container {
+  width: 1000px;
+  background-color: white;
+  margin: 200px auto;
+  border-radius: 19px;
+  padding: 20px;
+  padding-bottom: 50px;
+}
+body {
+  background-color: rgb(209, 204, 204);
+}
+
+header {
+  border: 2px solid red;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 900;
+}
+
+#content-wrapper {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 50px;
+}
+
+.BIgBox {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.MyBox {
+  border: 3px solid #ddd;
+  padding-bottom: 15px;
+  text-align: center;
+  border-radius: 15px;
+}
+
+.BoxName {
+  font-weight: bold;
+}
+
+.BoxButton {
+  background-color: rgb(11, 80, 241);
+  cursor: pointer;
+  color: white;
+  border-radius: 5px;
+  border: none;
+  padding: 5px 12px;
+}
+
+.BoxButton:hover {
+  background-color: rgb(9, 53, 158);
+}
+
+#right-col {
+  background-color: #eee;
+  border-radius: 13px;
+}
+
+.ordersHeading {
+  text-align: center;
+  font-size: 1rem;
+}
+
+.out-of-order {
+  border: 1px solid #ddd;
+}
+
+.out-of-order .BoxName {
+  font-weight: normal;
+  color: #c9aeae;
+}
+
+.out-of-order .BoxButton {
+  background-color: rgb(188, 194, 201);
+  cursor: default;
+  color: white;
+}
