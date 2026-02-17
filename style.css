@@ -82,3 +82,44 @@ header {
   cursor: default;
   color: white;
 }
+
+.cookingServe {
+  margin-top: 7px;
+  border-radius: 12px;
+  border: solid rgb(162, 158, 158) 1px;
+  padding: 5px;
+  width: 95%;
+}
+
+.cookingServeTitle {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.cookingServeTimer {
+  font-size: 1.07em;
+}
+
+.cookingServeStatus {
+  font-weight: 600;
+}
+
+.pending {
+  background: rgb(242, 232, 212);
+  border-left: orange 5px solid;
+}
+
+.success {
+  background: rgb(196, 241, 201);
+  border-left: green 5px solid;
+}
+
+.failure {
+  background: rgb(243, 221, 221);
+  border-left: red 5px solid;
+}
+
+.cookingServeTimerNumber {
+  color: orange;
+  font-weight: bold;
+}
