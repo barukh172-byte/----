@@ -25,15 +25,22 @@ const TICKER_MAP: Record<string, string> = {
   'ethereum': 'ETH-USD', 'eth': 'ETH-USD',
   'solana': 'SOL-USD', 'sol': 'SOL-USD',
   'doge': 'DOGE-USD', 'dogecoin': 'DOGE-USD',
-  'binance': 'BNB-USD', 'ripple': 'XRP-USD', 'xrp': 'XRP-USD',
+  'binance': 'BNB-USD', 'bnb': 'BNB-USD',
+  'ripple': 'XRP-USD', 'xrp': 'XRP-USD',
   'cardano': 'ADA-USD', 'ada': 'ADA-USD',
-  'polkadot': 'DOT-USD', 'dot': 'DOT-USD'
+  'polkadot': 'DOT-USD', 'dot': 'DOT-USD',
+  'matic': 'MATIC-USD', 'polygon': 'MATIC-USD',
+  'chainlink': 'LINK-USD', 'link': 'LINK-USD',
+  'ledger': 'BTC-USD', 'wallet': 'BTC-USD',
+  'coinbase': 'COIN'
 };
 
 const KEYWORDS: Record<Exclude<NewsCategory, 'All'>, string[]> = {
   Crypto: [
     'crypto', 'bitcoin', 'btc', 'eth', 'ethereum', 'solana', 'sol', 'doge', 'binance', 
-    'coinbase', 'ledger', 'ripple', 'xrp', 'blockchain', 'halving', 'mining'
+    'coinbase', 'ledger', 'ripple', 'xrp', 'blockchain', 'halving', 'mining', 
+    'wallet', 'decentralized', 'defi', 'nft', 'altcoin', 'token', 'cryptocurrency',
+    'satoshi', 'etf', 'spot btc'
   ],
   Stocks: [
     'apple', 'aapl', 'msft', 'microsoft', 'meta', 'facebook', 'nvda', 'nvidia', 
@@ -57,12 +64,10 @@ const KEYWORDS: Record<Exclude<NewsCategory, 'All'>, string[]> = {
 export function mapQueryToTicker(query: string): string | null {
   const lower = query.trim().toLowerCase();
   
-  // Direct Ticker detection (3-5 letters)
-  if (/^[a-z]{3,5}$/.test(lower) && !KEYWORDS.Markets.includes(lower)) {
+  if (/^[a-z]{2,5}$/.test(lower) && !KEYWORDS.Markets.includes(lower)) {
     return lower.toUpperCase();
   }
   
-  // Check our mapping table
   for (const [key, ticker] of Object.entries(TICKER_MAP)) {
     if (lower === key || lower.includes(key)) {
       return ticker;

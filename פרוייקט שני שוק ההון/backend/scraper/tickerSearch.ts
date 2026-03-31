@@ -6,9 +6,20 @@ export async function scrapeTickerNews(symbol: string): Promise<any[]> {
   try {
     const query = symbol.toUpperCase();
     
+    // DETECT CRYPTO: Either ends with -USD or is a common coin
+    const isCrypto = query.endsWith('-USD') || 
+                    ['BTC', 'ETH', 'SOL', 'DOGE', 'XRP', 'ADA', 'BNB', 'DOT', 'MATIC', 'LINK'].includes(query);
+    
     // 1. Google News Search RSS (Professional Query)
-    // Refined to include 'stock', 'finance', 'market analysis' to avoid general noise
-    const googleUrl = `https://news.google.com/rss/search?q=%22${query}%22+stock+market+finance+analysis&hl=en-US&gl=US&ceid=US:en`;
+    let googleUrl = '';
+    if (isCrypto) {
+      // Focus on blockchain, crypto news, and decentralization to get high-density results
+      const baseCoin = query.replace('-USD', '');
+      googleUrl = `https://news.google.com/rss/search?q=%22${baseCoin}%22+crypto+news+blockchain+analysis+market&hl=en-US&gl=US&ceid=US:en`;
+    } else {
+      // Focus on stock market and finance
+      googleUrl = `https://news.google.com/rss/search?q=%22${query}%22+stock+market+finance+analysis&hl=en-US&gl=US&ceid=US:en`;
+    }
     
     // 2. Yahoo Finance Ticker RSS (Direct Official Headlines)
     const yahooUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${query}&region=US&lang=en-US`;
@@ -25,8 +36,8 @@ export async function scrapeTickerNews(symbol: string): Promise<any[]> {
       id: `ticker-google-${query}-${index}-${Date.now()}`,
       title: item.title,
       link: item.link,
-      source: 'Deep Intelligence', // Branded source
-      category: 'Stocks',
+      source: 'Deep Intelligence',
+      category: isCrypto ? 'Crypto' : 'Stocks', // ENRICHED CATEGORY DETECTION
       timestamp: item.pubDate ? new Date(item.pubDate).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : 'Deep Search'
     }));
 
@@ -34,8 +45,8 @@ export async function scrapeTickerNews(symbol: string): Promise<any[]> {
       id: `ticker-yahoo-${query}-${index}-${Date.now()}`,
       title: item.title,
       link: item.link,
-      source: 'Market Ticker', // Branded source
-      category: 'Stocks',
+      source: 'Market Ticker',
+      category: isCrypto ? 'Crypto' : 'Stocks',
       timestamp: item.pubDate ? new Date(item.pubDate).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : 'Deep Search'
     }));
 
@@ -43,7 +54,6 @@ export async function scrapeTickerNews(symbol: string): Promise<any[]> {
     const combined = [...yahooItems, ...googleItems];
     const unique = Array.from(new Map(combined.map(i => [i.link, i])).values());
     
-    // Limit to top 50 highly relevant intelligence items
     return unique.slice(0, 50);
   } catch (error: any) {
     console.error(`Error in Deep Ticker Search for ${symbol}:`, error.message);

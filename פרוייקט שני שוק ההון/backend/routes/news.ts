@@ -2,6 +2,7 @@ import express from 'express';
 import { scrapeYahooFinance } from '../scraper/yahooFinance';
 import { scrapeCNBC } from '../scraper/cnbc';
 import { scrapeMarketWatch } from '../scraper/marketwatch';
+import { scrapeCryptoNews } from '../scraper/cryptoScraper';
 import { scrapeTickerNews } from '../scraper/tickerSearch';
 import { tagNewsItem } from '../utils/tagger';
 import NodeCache from 'node-cache';
@@ -28,35 +29,40 @@ router.get('/ticker/:symbol', async (req, res) => {
 // GET /api/news - Global Dashboard Feed
 router.get('/', async (req, res) => {
   try {
-    const cachedNews = cache.get('latest_news_v5');
+    const cachedNews = cache.get('latest_news_v6'); // New key for Phase 8
     if (cachedNews) {
       res.json({ success: true, count: (cachedNews as any[]).length, data: cachedNews, cached: true });
       return;
     }
 
-    console.log('Fetching Global News from all sources...');
-    const [yahooNews, cnbcNews, mwNews] = await Promise.all([
+    console.log('Fetching Global News from all sources (Stocks & Crypto)...');
+    const [yahooNews, cnbcNews, mwNews, cryptoNews] = await Promise.all([
       scrapeYahooFinance(),
       scrapeCNBC(),
-      scrapeMarketWatch()
+      scrapeMarketWatch(),
+      scrapeCryptoNews()
     ]);
     
-    console.log(`Source Counts - Yahoo: ${yahooNews.length}, CNBC: ${cnbcNews.length}, MW: ${mwNews.length}`);
+    console.log(`Live Counts - Yahoo: ${yahooNews.length}, CNBC: ${cnbcNews.length}, MW: ${mwNews.length}, Crypto: ${cryptoNews.length}`);
     
-    const combinedNews = [...yahooNews, ...cnbcNews, ...mwNews];
+    const combinedNews = [...yahooNews, ...cnbcNews, ...mwNews, ...cryptoNews];
+    
+    // Apply Smart Tagging and ensure uniqueness by link
     const uniqueNewsMap = new Map();
     
     combinedNews.forEach(item => {
+      // Re-tag items for categorical precision
       item.category = tagNewsItem(item.title, item.category);
+      
       if (!uniqueNewsMap.has(item.link)) {
         uniqueNewsMap.set(item.link, item);
       }
     });
 
     const uniqueNews = Array.from(uniqueNewsMap.values());
-    console.log(`Total unique news items: ${uniqueNews.length}`);
+    console.log(`Total unique news items for dashboard: ${uniqueNews.length}`);
     
-    cache.set('latest_news_v5', uniqueNews);
+    cache.set('latest_news_v6', uniqueNews);
     
     res.json({ success: true, count: uniqueNews.length, data: uniqueNews, cached: false });
   } catch (error) {
