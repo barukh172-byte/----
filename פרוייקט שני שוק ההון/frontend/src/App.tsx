@@ -29,6 +29,11 @@ const fetchNewsApi = async (): Promise<NewsItem[]> => {
   return data.data;
 };
 
+const fetchTickerNewsApi = async (symbol: string): Promise<NewsItem[]> => {
+  const { data } = await axios.get(`/api/news/ticker/${symbol}`);
+  return data.data;
+};
+
 const generateSummaryApi = async (news: NewsItem[]): Promise<string> => {
   const { data } = await axios.post('/api/summary', { articles: news });
   return data.data;
@@ -45,6 +50,9 @@ function App() {
   const activeTab = useStore((state) => state.activeTab);
   const setActiveTab = useStore((state) => state.setActiveTab);
   const searchQuery = useStore((state) => state.searchQuery);
+  const setDeepScanning = useStore((state) => state.setDeepScanning);
+  const setTickerNews = useStore((state) => state.setTickerNews);
+  const tickerNews = useStore((state) => state.tickerNews);
 
   // Auth Query
   const { data: user, isLoading: loadingAuth } = useQuery<FirebaseUser | null>({
@@ -58,14 +66,6 @@ function App() {
     staleTime: Infinity,
   });
 
-  // Listen for realtime auth changes
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      queryClient.setQueryData(['auth'], currentUser);
-    });
-    return () => unsubscribe();
-  }, [queryClient]);
-
   // Data Queries
   const { data: news = [], isLoading: loadingNews } = useQuery({
     queryKey: ['news'],
@@ -74,15 +74,40 @@ function App() {
     refetchInterval: 60000, 
   });
 
+  // Ticker Detection Logic
+  const isTickerQuery = useMemo(() => /^[A-Z]{3,5}$/.test(searchQuery), [searchQuery]);
+
+  // Deep Ticker Search Fetching
+  useEffect(() => {
+    let active = true;
+    if (isTickerQuery) {
+      setDeepScanning(true);
+      fetchTickerNewsApi(searchQuery)
+        .then((results) => {
+          if (active) {
+            setTickerNews(results);
+            setDeepScanning(false);
+          }
+        })
+        .catch(() => {
+          if (active) setDeepScanning(false);
+        });
+    } else {
+      setTickerNews([]);
+    }
+    return () => { active = false; };
+  }, [isTickerQuery, searchQuery, setDeepScanning, setTickerNews]);
+
   // Derived filtered news for the AI summary
   const filteredNews = useMemo(() => {
-    return news.filter((item) => {
+    const baseNews = isTickerQuery && tickerNews.length > 0 ? tickerNews : news;
+    return baseNews.filter((item) => {
       const matchesTab = activeTab === 'All' || item.category === activeTab;
       const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            item.category?.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesTab && matchesSearch;
     });
-  }, [news, activeTab, searchQuery]);
+  }, [news, tickerNews, isTickerQuery, activeTab, searchQuery]);
 
   const { data: summary = '', mutate: mutateSummary, isPending: loadingSummary } = useMutation({
     mutationFn: () => generateSummaryApi(filteredNews),
@@ -122,11 +147,9 @@ function App() {
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-[var(--color-background)] text-slate-100' : 'bg-slate-50 text-slate-900'} flex flex-col font-sans relative overflow-hidden transition-colors duration-500`}>
-      {/* Ambient background enhancements */}
       <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-teal-600/10 rounded-full blur-[120px] pointer-events-none"></div>
       <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-emerald-600/10 rounded-full blur-[120px] pointer-events-none"></div>
 
-      {/* Header */}
       <header className={`border-b ${theme === 'dark' ? 'border-slate-800/80 bg-slate-900/50' : 'border-slate-200 bg-white/50'} backdrop-blur-xl sticky top-0 z-50 transition-colors duration-500`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -174,7 +197,6 @@ function App() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full z-10 flex flex-col gap-6">
         <AnimatePresence mode="wait">
         {!user ? (
@@ -210,7 +232,6 @@ function App() {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-6"
           >
-            {/* Global Category Tabs */}
             <div className={`p-1.5 rounded-2xl flex items-center gap-1 overflow-x-auto no-scrollbar ${theme === 'dark' ? 'bg-slate-900/80 border border-slate-800' : 'bg-white border border-slate-200 shadow-sm'}`}>
               {categories.map((cat) => (
                 <button
@@ -229,7 +250,7 @@ function App() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <LiveNewsFeed news={news} loading={loadingNews} />
+              <LiveNewsFeed news={isTickerQuery && tickerNews.length > 0 ? tickerNews : news} loading={loadingNews} />
               <SummaryCards 
                 summary={summary} 
                 loading={loadingSummary} 
@@ -244,7 +265,6 @@ function App() {
         </AnimatePresence>
       </main>
 
-      {/* Footer */}
       <footer className={`border-t ${theme === 'dark' ? 'border-slate-800/80 bg-slate-900/50' : 'border-slate-200 bg-white/50'} mt-auto py-6 z-10 transition-colors duration-500`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-slate-500 text-sm">
