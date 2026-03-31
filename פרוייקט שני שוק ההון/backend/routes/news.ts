@@ -11,21 +11,24 @@ const cache = new NodeCache({ stdTTL: 300 }); // Cache for 5 minutes
 // GET /api/news
 router.get('/', async (req, res) => {
   try {
-    const cachedNews = cache.get('latest_news_v4');
+    // UPDATED CACHE KEY TO v5 TO FORCE REFRESH
+    const cachedNews = cache.get('latest_news_v5');
     if (cachedNews) {
       res.json({ success: true, count: (cachedNews as any[]).length, data: cachedNews, cached: true });
       return;
     }
 
     // Parallel scraping from all major sources
+    console.log('Fetching news from all sources...');
     const [yahooNews, cnbcNews, mwNews] = await Promise.all([
       scrapeYahooFinance(),
       scrapeCNBC(),
       scrapeMarketWatch()
     ]);
     
+    console.log(`Live Source Counts - Yahoo: ${yahooNews.length}, CNBC: ${cnbcNews.length}, MW: ${mwNews.length}`);
+    
     const combinedNews = [...yahooNews, ...cnbcNews, ...mwNews];
-    console.log(`Source Counts - Yahoo: ${yahooNews.length}, CNBC: ${cnbcNews.length}, MW: ${mwNews.length}`);
     
     // Apply Smart Tagging and ensure uniqueness by link
     const uniqueNewsMap = new Map();
@@ -40,9 +43,9 @@ router.get('/', async (req, res) => {
     });
 
     const uniqueNews = Array.from(uniqueNewsMap.values());
+    console.log(`Total unique news items: ${uniqueNews.length}`);
     
-    // Sort by source/priority if needed, here we just keep them grouped
-    cache.set('latest_news_v4', uniqueNews);
+    cache.set('latest_news_v5', uniqueNews);
     
     res.json({ success: true, count: uniqueNews.length, data: uniqueNews, cached: false });
   } catch (error) {
