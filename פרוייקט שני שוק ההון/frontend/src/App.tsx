@@ -23,6 +23,14 @@ interface NewsItem {
   timestamp?: string;
 }
 
+const TICKER_MAP: Record<string, string> = {
+  'apple': 'AAPL', 'iphone': 'AAPL', 'microsoft': 'MSFT', 'windows': 'MSFT',
+  'nvidia': 'NVDA', 'tesla': 'TSLA', 'musk': 'TSLA', 'google': 'GOOGL',
+  'alphabet': 'GOOGL', 'amazon': 'AMZN', 'meta': 'META', 'facebook': 'META',
+  'bitcoin': 'BTC-USD', 'btc': 'BTC-USD', 'ethereum': 'ETH-USD', 'eth': 'ETH-USD',
+  'solana': 'SOL-USD', 'sol': 'SOL-USD', 'goldman': 'GS'
+};
+
 // API Functions
 const fetchNewsApi = async (): Promise<NewsItem[]> => {
   const { data } = await axios.get('/api/news');
@@ -74,15 +82,28 @@ function App() {
     refetchInterval: 60000, 
   });
 
-  // Ticker Detection Logic
-  const isTickerQuery = useMemo(() => /^[A-Z]{3,5}$/.test(searchQuery), [searchQuery]);
+  // SMART TICKER DETECTION (Case-insensitive & Search Mapping)
+  const detectedTicker = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return null;
+    
+    // Case 1: Direct Ticker Match (3-5 letters)
+    if (/^[a-z]{2,5}$/.test(q)) return q.toUpperCase();
+    
+    // Case 2: Mapping Match
+    for (const [name, ticker] of Object.entries(TICKER_MAP)) {
+      if (q === name || q.includes(name)) return ticker;
+    }
+    
+    return null;
+  }, [searchQuery]);
 
   // Deep Ticker Search Fetching
   useEffect(() => {
     let active = true;
-    if (isTickerQuery) {
+    if (detectedTicker) {
       setDeepScanning(true);
-      fetchTickerNewsApi(searchQuery)
+      fetchTickerNewsApi(detectedTicker)
         .then((results) => {
           if (active) {
             setTickerNews(results);
@@ -96,18 +117,43 @@ function App() {
       setTickerNews([]);
     }
     return () => { active = false; };
-  }, [isTickerQuery, searchQuery, setDeepScanning, setTickerNews]);
+  }, [detectedTicker, searchQuery, setDeepScanning, setTickerNews]);
 
-  // Derived filtered news for the AI summary
+  // UNIFIED FILTERED NEWS (Merged and Prioritized)
   const filteredNews = useMemo(() => {
-    const baseNews = isTickerQuery && tickerNews.length > 0 ? tickerNews : news;
-    return baseNews.filter((item) => {
-      const matchesTab = activeTab === 'All' || item.category === activeTab;
-      const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                           item.category?.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesTab && matchesSearch;
+    // Merge global news with ticker intelligence
+    const combined = [...tickerNews, ...news];
+    
+    // Deduplicate by link (prioritize tickerNews version if it exists)
+    const uniqueMap = new Map();
+    combined.forEach(item => {
+      if (!uniqueMap.has(item.link)) {
+        uniqueMap.set(item.link, item);
+      }
     });
-  }, [news, tickerNews, isTickerQuery, activeTab, searchQuery]);
+    
+    const uniqueList = Array.from(uniqueMap.values()) as NewsItem[];
+
+    return uniqueList.filter((item) => {
+      const matchesTab = activeTab === 'All' || item.category === activeTab;
+      
+      const q = searchQuery.toLowerCase();
+      const matchesSearch = 
+        item.title.toLowerCase().includes(q) || 
+        item.category?.toLowerCase().includes(q) ||
+        item.source.toLowerCase().includes(q) ||
+        (detectedTicker && item.title.toUpperCase().includes(detectedTicker));
+
+      return matchesTab && matchesSearch;
+    }).sort((a, b) => {
+      // Prioritize Deep Intelligence at the top
+      const aIsDeep = a.source === 'Deep Intelligence' || a.source === 'Market Ticker';
+      const bIsDeep = b.source === 'Deep Intelligence' || b.source === 'Market Ticker';
+      if (aIsDeep && !bIsDeep) return -1;
+      if (!aIsDeep && bIsDeep) return 1;
+      return 0;
+    });
+  }, [news, tickerNews, detectedTicker, activeTab, searchQuery]);
 
   const { data: summary = '', mutate: mutateSummary, isPending: loadingSummary } = useMutation({
     mutationFn: () => generateSummaryApi(filteredNews),
@@ -250,7 +296,7 @@ function App() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <LiveNewsFeed news={isTickerQuery && tickerNews.length > 0 ? tickerNews : news} loading={loadingNews} />
+              <LiveNewsFeed news={filteredNews} loading={loadingNews} />
               <SummaryCards 
                 summary={summary} 
                 loading={loadingSummary} 
