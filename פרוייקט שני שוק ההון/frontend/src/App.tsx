@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
-import { LogIn, LogOut, TrendingUp, User } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { LogIn, LogOut, TrendingUp, User, Globe, LayoutGrid, Cpu, Landmark, Bitcoin } from 'lucide-react';
 import { GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { auth } from './firebase';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useStore } from './store/useStore';
+import { useStore, type NewsCategory } from './store/useStore';
 
 import LiveNewsFeed from './components/LiveNewsFeed';
 import SummaryCards from './components/SummaryCards';
@@ -19,6 +19,7 @@ interface NewsItem {
   source: string;
   title: string;
   link: string;
+  category?: string;
   timestamp?: string;
 }
 
@@ -41,6 +42,9 @@ const generatePodcastApi = async (summary: string): Promise<string> => {
 function App() {
   const queryClient = useQueryClient();
   const theme = useStore((state) => state.theme);
+  const activeTab = useStore((state) => state.activeTab);
+  const setActiveTab = useStore((state) => state.setActiveTab);
+  const searchQuery = useStore((state) => state.searchQuery);
 
   // Auth Query
   const { data: user, isLoading: loadingAuth } = useQuery<FirebaseUser | null>({
@@ -48,7 +52,7 @@ function App() {
     queryFn: () => new Promise((resolve) => {
       const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
         resolve(currentUser);
-        unsubscribe(); // we manually resolve once for initial state
+        unsubscribe();
       });
     }),
     staleTime: Infinity,
@@ -67,11 +71,21 @@ function App() {
     queryKey: ['news'],
     queryFn: fetchNewsApi,
     enabled: !!user,
-    refetchInterval: 60000, // Refetch every minute
+    refetchInterval: 60000, 
   });
 
+  // Derived filtered news for the AI summary
+  const filteredNews = useMemo(() => {
+    return news.filter((item) => {
+      const matchesTab = activeTab === 'All' || item.category === activeTab;
+      const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                           item.category?.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesTab && matchesSearch;
+    });
+  }, [news, activeTab, searchQuery]);
+
   const { data: summary = '', mutate: mutateSummary, isPending: loadingSummary } = useMutation({
-    mutationFn: () => generateSummaryApi(news),
+    mutationFn: () => generateSummaryApi(filteredNews),
   });
 
   const { data: audioUrl = '', mutate: mutatePodcast, isPending: loadingPodcast } = useMutation({
@@ -96,11 +110,19 @@ function App() {
     }
   };
 
-  if (loadingAuth) return null; // Or a sleek loader
+  const categories: { id: NewsCategory; icon: any; label: string }[] = [
+    { id: 'All', icon: Globe, label: 'Full Feed' },
+    { id: 'Markets', icon: LayoutGrid, label: 'Markets' },
+    { id: 'Sectors', icon: Landmark, label: 'Sectors' },
+    { id: 'Stocks', icon: Cpu, label: 'Stocks' },
+    { id: 'Crypto', icon: Bitcoin, label: 'Crypto' },
+  ];
+
+  if (loadingAuth) return null;
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-[var(--color-background)] text-slate-100' : 'bg-slate-50 text-slate-900'} flex flex-col font-sans relative overflow-hidden transition-colors duration-500`}>
-      {/* Background ambient light */}
+      {/* Ambient background enhancements */}
       <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-teal-600/10 rounded-full blur-[120px] pointer-events-none"></div>
       <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-emerald-600/10 rounded-full blur-[120px] pointer-events-none"></div>
 
@@ -161,7 +183,6 @@ function App() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.4 }}
             className="flex-grow flex items-center justify-center"
           >
             <div className={`max-w-lg w-full p-10 text-center relative overflow-hidden rounded-2xl ${theme === 'dark' ? 'glass-card' : 'bg-white shadow-xl border border-slate-100'}`}>
@@ -169,15 +190,15 @@ function App() {
               <div className={`mx-auto w-20 h-20 rounded-2xl flex items-center justify-center mb-6 shadow-inner ${theme === 'dark' ? 'bg-slate-800/50 border border-slate-700/50' : 'bg-slate-50 border border-slate-100'}`}>
                 <TrendingUp size={40} className="text-teal-500" />
               </div>
-              <h2 className={`text-2xl font-bold mb-4 ${theme === 'light' ? 'text-slate-900' : ''}`}>Welcome to FinPulse Global</h2>
-              <p className={`mb-8 leading-relaxed ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
-                Your AI-powered terminal for global financial markets. Get real-time news aggregation from US sources, executive summaries, and dual-host podcast synthesis.
+              <h2 className="text-2xl font-bold mb-4">Welcome to FinPulse Global</h2>
+              <p className="mb-8 leading-relaxed text-slate-400">
+                Your AI-powered terminal for global financial markets. Get real-time news aggregation, categorical filtering, and dynamic index monitoring.
               </p>
               <button 
                 onClick={handleLogin}
-                className={`w-full flex justify-center items-center gap-2 px-6 py-3 rounded-xl border transition-all shadow-lg text-lg font-medium group ${theme === 'dark' ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 hover:border-teal-500/50' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 hover:border-teal-500'}`}
+                className="w-full flex justify-center items-center gap-2 px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all font-medium"
               >
-                <LogIn size={20} className="text-teal-500 group-hover:scale-110 transition-transform" />
+                <LogIn size={20} className="text-teal-500" />
                 Sign In to Access Dashboard
               </button>
             </div>
@@ -187,25 +208,37 @@ function App() {
             key="dashboard"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, staggerChildren: 0.1 }}
             className="space-y-6"
           >
+            {/* Global Category Tabs */}
+            <div className={`p-1.5 rounded-2xl flex items-center gap-1 overflow-x-auto no-scrollbar ${theme === 'dark' ? 'bg-slate-900/80 border border-slate-800' : 'bg-white border border-slate-200 shadow-sm'}`}>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveTab(cat.id)}
+                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
+                    activeTab === cat.id 
+                    ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-slate-900 shadow-lg shadow-teal-500/20' 
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <cat.icon size={16} />
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
-                <LiveNewsFeed news={news} loading={loadingNews} />
-              </motion.div>
-              <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
-                <SummaryCards summary={summary} loading={loadingSummary} onGenerate={() => mutateSummary()} />
-              </motion.div>
+              <LiveNewsFeed news={news} loading={loadingNews} />
+              <SummaryCards 
+                summary={summary} 
+                loading={loadingSummary} 
+                onGenerate={() => mutateSummary()} 
+              />
             </div>
             
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="w-full">
-              <PodcastPlayer audioUrl={audioUrl} loading={loadingPodcast} onGenerate={() => mutatePodcast()} />
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-              <Disclaimer />
-            </motion.div>
+            <PodcastPlayer audioUrl={audioUrl} loading={loadingPodcast} onGenerate={() => mutatePodcast()} />
+            <Disclaimer />
           </motion.div>
         )}
         </AnimatePresence>
@@ -215,14 +248,14 @@ function App() {
       <footer className={`border-t ${theme === 'dark' ? 'border-slate-800/80 bg-slate-900/50' : 'border-slate-200 bg-white/50'} mt-auto py-6 z-10 transition-colors duration-500`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-slate-500 text-sm">
-            © 2026 FinPulse Israel. All rights reserved.
+            © 2026 FinPulse Global. All rights reserved.
           </p>
           <div className="flex items-center gap-2 text-slate-600 text-sm font-medium">
             <span className="flex h-2 w-2 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            System Operational
+            Terminal Operational
           </div>
         </div>
       </footer>
